@@ -205,16 +205,8 @@ func (v *RisingWaveValidatingWebhook) validateMetaStoreAndStateStore(path *field
 	isStateHuaweiCloudOBS := stateStore.HuaweiCloudOBS != nil
 
 	if isStateS3 {
-		if len(stateStore.S3.Endpoint) > 0 {
-			// S3-compatible mode, secretName is required.
-			if stateStore.S3.SecretName == "" {
-				fieldErrs = append(fieldErrs, field.Required(path.Child("stateStore", "s3", "credentials", "secretName"), "secretName is required"))
-			}
-		} else {
-			// AWS S3.
-			if !ptr.Deref(stateStore.S3.UseServiceAccount, false) && stateStore.S3.SecretName == "" {
-				fieldErrs = append(fieldErrs, field.Invalid(path.Child("stateStore", "s3", "credentials"), stateStore.S3.SecretName, "either secretName or useServiceAccount must be specified"))
-			}
+		if !ptr.Deref(stateStore.S3.UseServiceAccount, false) && stateStore.S3.SecretName == "" {
+			fieldErrs = append(fieldErrs, field.Invalid(path.Child("stateStore", "s3", "credentials"), stateStore.S3.SecretName, "either secretName or useServiceAccount must be specified"))
 		}
 	}
 

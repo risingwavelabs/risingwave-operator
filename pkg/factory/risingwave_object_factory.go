@@ -1129,26 +1129,9 @@ func (f *RisingWaveObjectFactory) envsForS3() []corev1.EnvVar {
 }
 
 func envsForS3Compatible(region, endpoint, bucket string, credentials risingwavev1alpha1.RisingWaveS3Credentials, forcePathStyle bool) []corev1.EnvVar {
+	useServiceAccount := ptr.Deref(credentials.UseServiceAccount, false)
 	secretRef := corev1.LocalObjectReference{
 		Name: credentials.SecretName,
-	}
-
-	var regionEnvVar corev1.EnvVar
-	if len(region) > 0 {
-		regionEnvVar = corev1.EnvVar{
-			Name:  envs.S3CompatibleRegion,
-			Value: region,
-		}
-	} else {
-		regionEnvVar = corev1.EnvVar{
-			Name: envs.S3CompatibleRegion,
-			ValueFrom: &corev1.EnvVarSource{
-				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: secretRef,
-					Key:                  consts.SecretKeyAWSS3Region,
-				},
-			},
-		}
 	}
 
 	envVars := []corev1.EnvVar{
@@ -1163,30 +1146,52 @@ func envsForS3Compatible(region, endpoint, bucket string, credentials risingwave
 			Name:  envs.S3CompatibleBucket,
 			Value: bucket,
 		},
-		regionEnvVar,
-		{
-			Name: envs.S3CompatibleAccessKeyID,
-			ValueFrom: &corev1.EnvVarSource{
-				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: secretRef,
-					Key:                  credentials.AccessKeyRef,
-				},
-			},
-		},
-		{
-			Name: envs.S3CompatibleSecretAccessKey,
-			ValueFrom: &corev1.EnvVarSource{
-				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: secretRef,
-					Key:                  credentials.SecretAccessKeyRef,
-				},
-			},
-		},
-		{
-			Name:  envs.S3CompatibleEndpoint,
-			Value: endpoint,
-		},
 	}
+
+	if len(region) > 0 {
+		envVars = append(envVars, corev1.EnvVar{
+			Name:  envs.S3CompatibleRegion,
+			Value: region,
+		})
+	} else if !useServiceAccount {
+		envVars = append(envVars, corev1.EnvVar{
+			Name: envs.S3CompatibleRegion,
+			ValueFrom: &corev1.EnvVarSource{
+				SecretKeyRef: &corev1.SecretKeySelector{
+					LocalObjectReference: secretRef,
+					Key:                  consts.SecretKeyAWSS3Region,
+				},
+			},
+		})
+	}
+
+	if !useServiceAccount {
+		envVars = append(envVars,
+			corev1.EnvVar{
+				Name: envs.S3CompatibleAccessKeyID,
+				ValueFrom: &corev1.EnvVarSource{
+					SecretKeyRef: &corev1.SecretKeySelector{
+						LocalObjectReference: secretRef,
+						Key:                  credentials.AccessKeyRef,
+					},
+				},
+			},
+			corev1.EnvVar{
+				Name: envs.S3CompatibleSecretAccessKey,
+				ValueFrom: &corev1.EnvVarSource{
+					SecretKeyRef: &corev1.SecretKeySelector{
+						LocalObjectReference: secretRef,
+						Key:                  credentials.SecretAccessKeyRef,
+					},
+				},
+			},
+		)
+	}
+
+	envVars = append(envVars, corev1.EnvVar{
+		Name:  envs.S3CompatibleEndpoint,
+		Value: endpoint,
+	})
 
 	if forcePathStyle {
 		envVars = append(envVars, corev1.EnvVar{
